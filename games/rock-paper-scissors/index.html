@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rock Paper Scissors</title>
+<style>
+:root{--bg:#f6f1e7;--panel:#fffdf8;--ink:#2b2622;--muted:#756c62;--accent:#d4572a;--line:#e3d9c7;--win:#2f8a4b;--lose:#c23b3b}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1916;--panel:#26221e;--ink:#f1e9dc;--muted:#a69b8c;--accent:#f07a4a;--line:#3a342d;--win:#5fcf82;--lose:#f07676}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;display:flex;align-items:center;justify-content:center;padding:16px}
+.game{width:100%;max-width:460px;text-align:center}
+.score{display:flex;justify-content:space-around;margin-bottom:14px}
+.score div{font-size:.9rem;color:var(--muted)}
+.score b{display:block;font-size:2.2rem;color:var(--ink)}
+.arena{display:flex;align-items:center;justify-content:center;gap:18px;height:120px;font-size:4.4rem}
+.arena span.vs{font-size:1rem;color:var(--muted)}
+.arena .hand{transition:transform .15s}
+.arena.shake .hand{animation:shake .35s ease 2}
+@keyframes shake{50%{transform:translateY(-14px) rotate(-12deg)}}
+#msg{min-height:2.6em;margin:10px 0 16px;font-size:1.25rem;font-weight:700}
+#msg.win{color:var(--win)}#msg.lose{color:var(--lose)}
+.picks{display:flex;gap:12px;justify-content:center}
+.picks button{flex:1;max-width:130px;font:inherit;font-size:2.6rem;padding:12px 0 8px;color:var(--ink);background:var(--panel);border:2px solid var(--line);border-radius:16px;cursor:pointer;transition:transform .1s,border-color .1s}
+.picks button small{display:block;font-size:.8rem;color:var(--muted)}
+.picks button:hover,.picks button:focus-visible{border-color:var(--accent);transform:translateY(-3px);outline:none}
+.picks button:disabled{opacity:.5;cursor:default;transform:none}
+#again{display:none;margin-top:18px;font:inherit;font-weight:700;color:#fff;background:var(--accent);border:0;border-radius:12px;padding:10px 22px;cursor:pointer}
+#again:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hint{margin-top:14px;font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="game">
+  <div class="score">
+    <div>You<b id="you">0</b></div>
+    <div>Round<b id="round">1</b></div>
+    <div>Computer<b id="cpu">0</b></div>
+  </div>
+  <div class="arena" id="arena" aria-live="polite">
+    <span class="hand" id="h1">✊</span><span class="vs">vs</span><span class="hand" id="h2">✊</span>
+  </div>
+  <div id="msg">Pick one to start.</div>
+  <div class="picks">
+    <button data-m="rock" aria-label="Rock">✊<small>Rock</small></button>
+    <button data-m="paper" aria-label="Paper">✋<small>Paper</small></button>
+    <button data-m="scissors" aria-label="Scissors">✌️<small>Scissors</small></button>
+  </div>
+  <button id="again" type="button">Play again</button>
+  <div class="hint">First to 3 wins. Keys: R, P, S.</div>
+</div>
+<script>
+(function () {
+  var ICON = { rock: '✊', paper: '✋', scissors: '✌️' };
+  var BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
+  var NEED = 3;
+  var you = 0, cpu = 0, round = 1, busy = false, over = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var btns = document.querySelectorAll('.picks button');
+
+  function setDisabled(v) { btns.forEach(function (b) { b.disabled = v; }); }
+  function msg(text, cls) { var m = $('msg'); m.textContent = text; m.className = cls || ''; }
+
+  function play(mine) {
+    if (busy || over) return;
+    busy = true; setDisabled(true);
+    var keys = Object.keys(ICON);
+    var theirs = keys[Math.floor(Math.random() * 3)];
+    $('h1').textContent = '✊'; $('h2').textContent = '✊';
+    msg('Rock… paper… scissors…');
+    var arena = $('arena');
+    arena.classList.remove('shake'); void arena.offsetWidth; arena.classList.add('shake');
+    setTimeout(function () {
+      $('h1').textContent = ICON[mine]; $('h2').textContent = ICON[theirs];
+      if (mine === theirs) {
+        msg('Draw. Go again.');
+      } else if (BEATS[mine] === theirs) {
+        you++; msg(mine + ' beats ' + theirs + '. You win the round!', 'win');
+      } else {
+        cpu++; msg(theirs + ' beats ' + mine + '. Computer takes it.', 'lose');
+      }
+      if (mine !== theirs) round++;
+      $('you').textContent = you; $('cpu').textContent = cpu; $('round').textContent = Math.min(round, NEED * 2 - 1);
+      if (you === NEED || cpu === NEED) {
+        over = true;
+        msg(you === NEED ? 'You won the match! 🎉' : 'Computer won the match.', you === NEED ? 'win' : 'lose');
+        $('again').style.display = 'inline-block'; $('again').focus();
+      } else { setDisabled(false); }
+      busy = false;
+    }, 750);
+  }
+
+  function reset() {
+    you = cpu = 0; round = 1; over = false;
+    $('you').textContent = 0; $('cpu').textContent = 0; $('round').textContent = 1;
+    $('h1').textContent = '✊'; $('h2').textContent = '✊';
+    $('again').style.display = 'none';
+    msg('Pick one to start.'); setDisabled(false);
+  }
+
+  btns.forEach(function (b) { b.addEventListener('click', function () { play(b.dataset.m); }); });
+  $('again').addEventListener('click', reset);
+  document.addEventListener('keydown', function (e) {
+    var k = { r: 'rock', p: 'paper', s: 'scissors' }[e.key.toLowerCase()];
+    if (k) play(k);
+  });
+})();
+</script>
+</body>
+</html>
