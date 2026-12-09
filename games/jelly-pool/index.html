@@ -35,6 +35,8 @@ select{font:inherit;padding:5px 8px;border-radius:10px;border:1px solid var(--mu
 .modalbox label{display:flex;align-items:center;gap:8px;width:100%;max-width:320px}
 .modalbox input[type=range]{flex:1}
 .modalbox p{margin:0;text-align:center}
+.modalbox textarea{width:100%;min-height:130px;resize:vertical;font:inherit;border:1px solid var(--muted);border-radius:12px;padding:10px;background:var(--bg);color:var(--fg)}
+.modalbox .lanrow{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .row{display:flex;gap:10px}
 .sw{display:flex;align-items:center;gap:8px;font-size:.95rem}
 .swr{display:flex;flex-wrap:wrap;gap:5px;max-width:310px}
@@ -56,6 +58,7 @@ select{font:inherit;padding:5px 8px;border-radius:10px;border:1px solid var(--mu
 <span class="stat" id="shots">Shots 0</span>
 <span class="stat" id="devTag" hidden>DEV MODE</span>
 <label class="stat">Mode <select id="mode"><option value="single">Singleplayer: clear the table</option><option value="pool">Multiplayer: standard pool</option><option value="carom">Multiplayer: billiards</option><option value="custom">Custom: your own rules</option></select></label>
+<button id="lanOpen" type="button">LAN game</button>
 <button id="reset">New rack</button>
 </header>
 <canvas id="c" width="900" height="500" aria-label="Jelly pool table"></canvas>
@@ -87,6 +90,17 @@ select{font:inherit;padding:5px 8px;border-radius:10px;border:1px solid var(--mu
 <label>Zoom <input type="range" id="cropZoom" min="1" max="4" step="0.01" value="1"></label>
 <p class="hint">Drag the image to move it and use the slider to zoom. Whatever is inside the outline is what gets used.</p>
 <div class="row"><button id="cropOk" type="button">Use this crop</button><button id="cropCancel" type="button">Cancel</button></div>
+</div>
+</div>
+<div class="modal" id="lanModal" hidden role="dialog" aria-modal="true" aria-labelledby="lanTitle">
+<div class="modalbox">
+<h2 id="lanTitle">Play Jelly Pool over LAN</h2>
+<p id="lanStatus">Choose to host a standard pool game or join one.</p>
+<div class="lanrow" id="lanChoose"><button id="lanHost" type="button">Host game</button><button id="lanJoin" type="button">Join game</button></div>
+<textarea id="lanCode" aria-label="LAN connection code" placeholder="Paste the other player's code here" hidden></textarea>
+<div class="lanrow"><button id="lanAction" type="button" hidden></button><button id="lanCopy" type="button" hidden>Copy code</button></div>
+<div class="lanrow"><button id="lanEnd" type="button" hidden>End LAN game</button><button id="lanClose" type="button">Close</button></div>
+<p class="hint">Exchange the invite and answer codes with the other player. Both devices must be on the same local network.</p>
 </div>
 </div>
 <script>
@@ -123,7 +137,7 @@ function ballCols(n){
   if(n>8)return[IVORY,PAL[n-8]];
   return[PAL[n],PAL[n]];
 }
-let balls=[],shots=0,potted=0,aiming=false,start=null,cur=null,hov=null,theme='standard',cueImg=null,eightImg=null,tableImg=null,eggOn=false,critters=[],hatched=0,mode='single',turn=0,groups=[null,null],scores=[0,0],msg='',shot=null,handIn=false,placing=false,devMode=false,xCue=false,xFur=false,xEgg='',furSel='mixed',wallCol='#a9502f',feltCol='#1f9d83',tm=0,won=false,ac=null,lastSnd=0,aim=null;
+let balls=[],shots=0,potted=0,aiming=false,start=null,cur=null,hov=null,theme='standard',cueImg=null,eightImg=null,tableImg=null,eggOn=false,critters=[],hatched=0,mode='single',turn=0,groups=[null,null],scores=[0,0],msg='',shot=null,handIn=false,placing=false,devMode=false,xCue=false,xFur=false,xEgg='',furSel='mixed',wallCol='#a9502f',feltCol='#1f9d83',tm=0,won=false,ac=null,lastSnd=0,aim=null,lanRole='',lanPeer=null,lanChannel=null,lanStage='',lanSyncAt=0;
 
 function ring(b,x,y){
   const a0=eggOn?(b.ang||0):0,ca=Math.cos(a0),sa=Math.sin(a0);
@@ -183,6 +197,133 @@ function ready(){
   if(won)return false;
   for(const b of balls){if(b.pot||Math.hypot(b.cvx,b.cvy)>6)return false}
   return true;
+}
+function canLocalAct(){
+  return !lanRole||(lanRole==='host'?turn===0:!!lanChannel&&lanChannel.readyState==='open'&&turn===1);
+}
+function lanStatus(text){$('lanStatus').textContent=text}
+function sendLan(data){
+  if(lanChannel&&lanChannel.readyState==='open')lanChannel.send(JSON.stringify(data));
+}
+function lanState(){
+  return{
+    type:'state',turn,groups,scores,msg,handIn,won,shots,potted,
+    balls:balls.map(b=>({
+      n:b.n,cue:b.cue,owner:b.owner,rot:b.rot,ang:b.ang,hits:b.hits,cracks:b.cracks,
+      face:b.face,px:b.px,py:b.py,vx:b.vx,vy:b.vy,pot:b.pot,tx:b.tx,ty:b.ty,
+      cx:b.cx,cy:b.cy,cvx:b.cvx,cvy:b.cvy,dead:b.dead
+    }))
+  };
+}
+function sendLanState(){
+  if(!lanChannel||lanChannel.readyState!=='open'||lanChannel.bufferedAmount>524288)return;
+  sendLan(lanState());
+}
+function applyLanState(s){
+  if(!Array.isArray(s.balls)||s.balls.length<1||s.balls.length>16||!Number.isInteger(s.turn)||s.turn<0||s.turn>1||
+      !Array.isArray(s.groups)||s.groups.length!==2||!Array.isArray(s.scores)||s.scores.length!==2||
+      s.scores.some(n=>!Number.isFinite(n))||typeof s.msg!=='string'||
+      s.balls.some(o=>!o||!Number.isInteger(o.n)||typeof o.cue!=='boolean'||
+        !Number.isFinite(o.cx)||!Number.isFinite(o.cy)||!Number.isFinite(o.cvx)||!Number.isFinite(o.cvy)||
+        ['px','py','vx','vy'].some(k=>!Array.isArray(o[k])||o[k].length!==N||o[k].some(n=>!Number.isFinite(n))))){
+    lanStatus('Received invalid game state from the host.');return;
+  }
+  balls=s.balls.map(o=>{
+    const b=mk(o.cx,o.cy,o.n,0,o.cue);
+    for(const k of['rot','ang','hits','cracks','face','pot','tx','ty','cx','cy','cvx','cvy','dead','owner'])if(o[k]!==undefined)b[k]=o[k];
+    for(const k of['px','py','vx','vy'])if(Array.isArray(o[k])&&o[k].length===N)b[k]=o[k];
+    return b;
+  });
+  turn=s.turn;groups=s.groups;scores=s.scores;msg=s.msg;handIn=s.handIn;won=s.won;shots=s.shots;potted=s.potted;
+  mode='pool';$('mode').value='pool';update();
+}
+function handleLanMessage(event){
+  let data;
+  try{data=JSON.parse(event.data)}catch(e){lanStatus('Received an invalid game message.');return}
+  if(!data||typeof data!=='object'){lanStatus('Received an invalid game message.');return}
+  if(data.type==='state'&&lanRole==='guest'){applyLanState(data);return}
+  if(lanRole!=='host'||!ready()||turn!==1)return;
+  if(data.type==='shot'&&Number.isFinite(data.x)&&Number.isFinite(data.y)&&Number.isFinite(data.pw)){
+    const len=Math.hypot(data.x,data.y);
+    if(len>.9&&len<1.1)shoot({x:data.x/len,y:data.y/len,pw:Math.max(0,Math.min(1,data.pw))},true);
+  }else if(data.type==='place'&&handIn&&Number.isFinite(data.x)&&Number.isFinite(data.y)){
+    movePlace({x:data.x,y:data.y});
+  }
+}
+function attachLanChannel(channel){
+  lanChannel=channel;
+  channel.onopen=()=>{lanStatus('Connected. The LAN pool game is ready.');if(lanRole==='host')sendLanState()};
+  channel.onclose=()=>lanStatus('LAN connection closed.');
+  channel.onerror=()=>lanStatus('LAN connection error. Check that both players are on the same network.');
+  channel.onmessage=handleLanMessage;
+}
+function waitForIce(peer){
+  if(peer.iceGatheringState==='complete')return Promise.resolve();
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error('Timed out gathering LAN connection details.')),20000);
+    peer.addEventListener('icegatheringstatechange',()=>{
+      if(peer.iceGatheringState==='complete'){clearTimeout(timer);resolve()}
+    });
+  });
+}
+function endLan(){
+  if(lanChannel)lanChannel.close();
+  if(lanPeer)lanPeer.close();
+  lanChannel=null;lanPeer=null;lanRole='';lanStage='';
+  $('mode').disabled=false;$('theme').disabled=false;$('reset').disabled=false;
+  $('lanEnd').hidden=true;$('lanAction').hidden=true;$('lanCopy').hidden=true;
+  $('lanChoose').hidden=false;$('lanCode').hidden=true;$('lanCode').value='';
+  lanStatus('LAN game ended. Choose to host a standard pool game or join one.');
+}
+function prepareLan(role){
+  if(typeof RTCPeerConnection==='undefined')throw new Error('WebRTC is not available in this browser.');
+  if(!window.isSecureContext)throw new Error('Open Jelly Pool over HTTPS or localhost; WebRTC needs a secure page.');
+  endLan();
+  lanRole=role;mode='pool';MOD=DEF;theme='standard';eggOn=false;xCue=false;xFur=false;xEgg='';
+  $('mode').value='pool';$('mode').disabled=true;$('theme').value='standard';$('theme').disabled=true;syncUI();
+  $('reset').disabled=role==='guest';$('customPanel').hidden=true;rack();
+  $('lanChoose').hidden=true;$('lanEnd').hidden=false;$('lanCode').hidden=false;
+  lanPeer=new RTCPeerConnection({iceServers:[]});
+  lanPeer.onconnectionstatechange=()=>{
+    if(lanPeer&&['failed','disconnected'].includes(lanPeer.connectionState))lanStatus('Connection lost. Check the LAN and exchange fresh codes.');
+  };
+  if(role==='host')attachLanChannel(lanPeer.createDataChannel('jelly-pool'));
+  else lanPeer.ondatachannel=e=>attachLanChannel(e.channel);
+}
+async function createLanOffer(){
+  try{
+    prepareLan('host');lanStage='host-answer';lanStatus('Creating invite code...');
+    await lanPeer.setLocalDescription(await lanPeer.createOffer());
+    await waitForIce(lanPeer);
+    $('lanCode').value=JSON.stringify(lanPeer.localDescription);
+    $('lanAction').textContent='Connect player';$('lanAction').hidden=false;$('lanCopy').hidden=false;
+    lanStatus('Share this invite code with the other player. Paste their answer code here when they send it.');
+  }catch(e){lanStatus('Could not create LAN invite: '+e.message)}
+}
+async function connectLan(){
+  try{
+    if(lanStage==='join-offer'){
+      const offer=JSON.parse($('lanCode').value);
+      if(!offer||offer.type!=='offer'||typeof offer.sdp!=='string')throw new Error('That is not a valid invite code.');
+      lanStatus('Connecting to host…');
+      await lanPeer.setRemoteDescription(offer);
+      await lanPeer.setLocalDescription(await lanPeer.createAnswer());
+      await waitForIce(lanPeer);
+      $('lanCode').value=JSON.stringify(lanPeer.localDescription);
+      lanStage='join-answer';$('lanAction').hidden=true;$('lanCopy').hidden=false;
+      lanStatus('Send this answer code to the host. The game will connect once they enter it.');
+    }else if(lanStage==='host-answer'){
+      const answer=JSON.parse($('lanCode').value);
+      if(!answer||answer.type!=='answer'||typeof answer.sdp!=='string')throw new Error('That is not a valid answer code.');
+      await lanPeer.setRemoteDescription(answer);
+      lanStage='connected';$('lanAction').hidden=true;$('lanCopy').hidden=true;
+      lanStatus('Answer received. Connecting to player…');
+    }
+  }catch(e){lanStatus('Could not connect: '+e.message)}
+}
+async function copyLanCode(){
+  try{await navigator.clipboard.writeText($('lanCode').value);lanStatus('Connection code copied.')}
+  catch(e){$('lanCode').focus();$('lanCode').select();lanStatus('Code selected. Copy it and send it to the other player.')}
 }
 function respawnCue(c){
   let x=250,y=H/2,tries=0;
@@ -463,7 +604,7 @@ function draw(){
     ctx.restore();
   }
   for(const b of balls)drawBall(b);
-  if(mode!=='single'&&!won&&cue&&!cue.pot&&!aim&&ready()){
+  if(mode!=='single'&&!won&&cue&&!cue.pot&&!aim&&ready()&&canLocalAct()){
     ctx.save();ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=2;ctx.setLineDash([4,5]);
     ctx.beginPath();ctx.arc(cue.cx,cue.cy,BR+6+Math.sin(tm*5)*1.5,0,7);ctx.stroke();ctx.restore();
   }
@@ -490,32 +631,40 @@ function drawTip(){
   ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y+22);
   ctx.restore();
 }
+function shoot(a,remote){
+  const cue=cueBall();
+  if(!a||!cue||!ready()||(!remote&&!canLocalAct()))return;
+  const v=120+a.pw*2600*MOD.power;
+  const e=[];let m=0;
+  for(let i=0;i<N;i++){const al=((cue.px[i]-cue.cx)*a.x+(cue.py[i]-cue.cy)*a.y)/BR;e.push(Math.max(0,-al));m+=e[i]}
+  m/=N;const c=Math.min(v*.45,550)*1.6;
+  for(let i=0;i<N;i++){const f=v+c*(e[i]-m);cue.vx[i]=a.x*f;cue.vy[i]=a.y*f}
+  shots++;shot={first:null,hit:new Set(),potted:[],scratch:false,cb:cue};msg='';update();boing(700);
+}
 function pos(e){
   const r=cv.getBoundingClientRect();
   return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
 }
 cv.addEventListener('pointerdown',e=>{
   if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(_){}}
-  if(!ready())return;
+  if(!ready()||!canLocalAct())return;
   if(handIn){placing=true;movePlace(pos(e));cv.setPointerCapture(e.pointerId);return}
   aiming=true;start=cur=pos(e);cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove',e=>{hov=pos(e);if(placing)movePlace(hov);if(aiming)cur=hov});
-cv.addEventListener('pointerup',()=>{
-  if(placing){placing=false;handIn=false;msg='';update();return}
+cv.addEventListener('pointerup',e=>{
+  if(placing){
+    const p=pos(e);
+    if(lanRole==='guest')sendLan({type:'place',x:p.x,y:p.y});
+    else{movePlace(p);handIn=false;msg='';update()}
+    placing=false;return;
+  }
   if(!aiming)return;
   const a=aimInfo();aiming=false;
   const cue=cueBall();
   if(a&&cue&&ready()){
-    const v=120+a.pw*2600*MOD.power;
-    {
-      // the shot is a hit from the back of the ball: the rear of the skin gets the extra push, the total speed stays the same
-      const e=[];let m=0;
-      for(let i=0;i<N;i++){const al=((cue.px[i]-cue.cx)*a.x+(cue.py[i]-cue.cy)*a.y)/BR;e.push(Math.max(0,-al));m+=e[i]}
-      m/=N;const c=Math.min(v*.45,550)*1.6;
-      for(let i=0;i<N;i++){const f=v+c*(e[i]-m);cue.vx[i]=a.x*f;cue.vy[i]=a.y*f}
-    }
-    shots++;shot={first:null,hit:new Set(),potted:[],scratch:false,cb:cue};msg='';update();boing(700);
+    if(lanRole==='guest')sendLan({type:'shot',x:a.x,y:a.y,pw:a.pw});
+    else shoot(a);
   }
 });
 cv.addEventListener('pointercancel',()=>{aiming=false;placing=false});
@@ -1071,6 +1220,24 @@ function drawTail(b,an,base,pink,sc){
 }
 syncUI();
 document.getElementById('reset').addEventListener('click',rack);
+$('lanOpen').addEventListener('click',()=>{$('lanModal').hidden=false});
+$('lanClose').addEventListener('click',()=>{$('lanModal').hidden=true});
+$('lanHost').addEventListener('click',createLanOffer);
+$('lanJoin').addEventListener('click',()=>{
+  try{
+    prepareLan('guest');lanStage='join-offer';
+    $('lanAction').textContent='Connect to host';$('lanAction').hidden=false;
+    lanStatus('Paste the host invite code above, then connect.');
+  }catch(e){lanStatus('Could not start LAN connection: '+e.message)}
+});
+$('lanAction').addEventListener('click',connectLan);
+$('lanCopy').addEventListener('click',copyLanCode);
+$('lanEnd').addEventListener('click',endLan);
+addEventListener('keydown',e=>{if(e.code==='Escape'&&!$('lanModal').hidden)$('lanModal').hidden=true});
+addEventListener('beforeunload',endLan);
+document.getElementById('reset').addEventListener('click',()=>{
+  if(lanRole==='host')sendLanState();
+});
 let last=performance.now();
 function loop(t){
   const dt=Math.min(.033,(t-last)/1000);last=t;
@@ -1081,6 +1248,7 @@ function loop(t){
   updateTails(dt);
   updateCritters(dt);
   if(shot&&ready())resolve();
+  if(lanRole==='host'&&lanChannel&&lanChannel.readyState==='open'&&t-lanSyncAt>=100){lanSyncAt=t;sendLanState()}
   draw();requestAnimationFrame(loop);
 }
 rack();requestAnimationFrame(loop);
