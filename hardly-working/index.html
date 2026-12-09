@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hardly Working</title>
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="site">
+  <h1>Hardly <span>Working</span></h1>
+  <p>A small pile of browser games.</p>
+</header>
+<main>
+  <input class="search" id="q" type="search" placeholder="Search games or tags" aria-label="Search games">
+  <div class="grid" id="grid"></div>
+  <p class="empty" id="empty" hidden>No games match that.</p>
+</main>
+<footer>Add a game: drop a folder in <code>games/</code>, then run <code>python3 build.py</code>.</footer>
+<script src="games.js"></script>
+<script>
+(function () {
+  var games = window.GAMES || [];
+  var grid = document.getElementById('grid');
+  var empty = document.getElementById('empty');
+  var q = document.getElementById('q');
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+
+  function render() {
+    var term = q.value.trim().toLowerCase();
+    grid.textContent = '';
+    var shown = games.filter(function (g) {
+      var hay = [g.title, g.tagline].concat(g.tags || []).join(' ').toLowerCase();
+      return !term || hay.indexOf(term) !== -1;
+    });
+    shown.forEach(function (g) {
+      var a = el('a', 'card');
+      a.href = encodeURIComponent(g.slug) + '/';
+      a.appendChild(el('div', 'emoji', g.emoji || '🎮'));
+      a.appendChild(el('h2', null, g.title));
+      a.appendChild(el('p', null, g.tagline || ''));
+      var tags = el('div', 'tags');
+      (g.tags || []).forEach(function (t) { tags.appendChild(el('span', null, t)); });
+      a.appendChild(tags);
+      grid.appendChild(a);
+    });
+    empty.hidden = shown.length > 0;
+  }
+
+  q.addEventListener('input', render);
+  render();
+})();
+</script>
+</body>
+</html>

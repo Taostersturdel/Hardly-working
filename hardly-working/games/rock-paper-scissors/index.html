@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rock Paper Scissors</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    box-sizing: border-box;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+    --ink: #f3f1ff;
+    --panel: #ffffff;
+    --line: #cdc7f4;
+    --text: #1d1a3d;
+    --muted: #5f5a9a;
+    --placeholder: #8c87c4;
+    --rock: #8fa3bf;
+    --paper: #d9d4ff;
+    --scissors: #ff6b7a;
+    --gold: #ffd34e;
+    --on-gold: #2a2200;
+    --win: #946400;
+    --lose: #c42b3e;
+    --lizard: #4fbf86;
+    --spock: #5aa7f0;
+    --radius: 18px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --ink: #171433;
+      --panel: #241f52;
+      --line: #3b3580;
+      --text: #f3f1ff;
+      --muted: #a9a5de;
+      --placeholder: #6e69b0;
+      --paper: #ece9ff;
+      --win: #ffd34e;
+      --lose: #ff6b7a;
+      --lizard: #6fd39a;
+      --spock: #6bb6ff;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ink: #171433;
+    --panel: #241f52;
+    --line: #3b3580;
+    --text: #f3f1ff;
+    --muted: #a9a5de;
+    --placeholder: #6e69b0;
+    --paper: #ece9ff;
+    --win: #ffd34e;
+    --lose: #ff6b7a;
+    --lizard: #6fd39a;
+    --spock: #6bb6ff;
+  }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font-family: "Bricolage Grotesque", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-size: 17px;
+    line-height: 1.45;
+    padding: 28px 16px 48px;
+  }
+  main { max-width: 640px; margin: 0 auto; }
+  [hidden] { display: none !important; }
+
+  h1 {
+    font-size: clamp(34px, 8vw, 52px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+  }
+  .tag { color: var(--muted); margin: 0 0 28px; }
+
+  .panel {
+    background: var(--panel);
+    border: 2px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input {
+    width: 100%;
+    font: inherit;
+    color: var(--text);
+    background: var(--ink);
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+  }
+  input::placeholder { color: var(--placeholder); }
+  input:focus-visible, button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .code-input { text-transform: uppercase; letter-spacing: 0.25em; font-weight: 800; text-align: center; }
+
+  button {
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+    background: transparent;
+    border: 2px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 18px;
+    transition: transform 0.1s, background 0.15s, border-color 0.15s;
+  }
+  button:hover:not(:disabled) { border-color: var(--muted); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.primary { background: var(--gold); border-color: var(--gold); color: var(--on-gold); font-weight: 800; }
+  button.primary:hover:not(:disabled) { background: #ffdf78; border-color: #ffdf78; }
+  button.small { padding: 8px 14px; font-size: 15px; }
+
+  .stack { display: grid; gap: 18px; }
+  .row { display: flex; gap: 10px; }
+  .row > input { flex: 1; min-width: 0; }
+  .or { color: var(--muted); text-align: center; margin: 0; font-size: 15px; }
+  .hint { color: var(--muted); font-size: 15px; margin: 0; }
+
+  .error { min-height: 1.4em; margin: 14px 0 0; color: var(--lose); font-weight: 600; }
+
+  /* ---- mode menu ---- */
+  .menu { display: grid; gap: 12px; }
+  .group-title { color: var(--muted); font-weight: 600; margin: 6px 0 -2px; }
+  .group-title:first-child { margin-top: 0; }
+  .menu-btn {
+    display: grid; gap: 2px; text-align: left;
+    padding: 16px 18px;
+    border-radius: var(--radius);
+    border-width: 3px;
+    font-size: 19px;
+    font-weight: 800;
+  }
+  .menu-btn small { color: var(--muted); font-weight: 400; font-size: 15px; }
+  .menu-btn[data-m="two"] { border-color: var(--paper); }
+  .menu-btn[data-m="cpu"] { border-color: var(--rock); }
+  .menu-btn[data-m="online"] { border-color: var(--scissors); }
+  .menu-btn[data-m="two"]:hover:not(:disabled) { background: var(--paper); color: #1d1a3d; }
+  .menu-btn[data-m="cpu"]:hover:not(:disabled) { background: var(--rock); color: #101a2b; }
+  .menu-btn[data-m="online"]:hover:not(:disabled) { background: var(--scissors); color: #33060c; }
+  .menu-btn:hover:not(:disabled) small { color: inherit; }
+
+  /* ---- game ---- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+  }
+  .roomcode { color: var(--muted); }
+  .roomcode b { color: var(--text); font-size: 22px; letter-spacing: 0.2em; margin-left: 6px; }
+
+  .board {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .side { text-align: center; min-width: 0; }
+  .pname { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pips { display: flex; gap: 6px; justify-content: center; margin: 8px 0 14px; min-height: 14px; }
+  .pip { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); }
+  .pip.on { background: var(--gold); border-color: var(--gold); }
+
+  .hand {
+    width: clamp(92px, 26vw, 150px);
+    aspect-ratio: 1;
+    margin: 0 auto;
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: clamp(50px, 14vw, 84px);
+    background: var(--panel);
+    border: 3px solid var(--line);
+    transition: background 0.2s, border-color 0.2s, box-shadow 0.2s;
+  }
+  .hand.rock { background: var(--rock); border-color: var(--rock); }
+  .hand.paper { background: var(--paper); border-color: var(--paper); }
+  .hand.scissors { background: var(--scissors); border-color: var(--scissors); }
+  .hand.lizard { background: var(--lizard); border-color: var(--lizard); }
+  .hand.spock { background: var(--spock); border-color: var(--spock); }
+  .hand.winner { box-shadow: 0 0 0 6px var(--panel), 0 0 0 10px var(--gold); }
+  .hand.pop { animation: pop 0.45s cubic-bezier(.2, 1.6, .4, 1); }
+  .side.opp .hand.pop { animation-name: popFlip; }
+  @keyframes pop {
+    from { transform: translateX(-40px) scale(0.6); opacity: 0.2; }
+    to { transform: none; opacity: 1; }
+  }
+  @keyframes popFlip {
+    from { transform: translateX(40px) scale(0.6); opacity: 0.2; }
+    to { transform: none; opacity: 1; }
+  }
+
+  .mid { text-align: center; color: var(--muted); font-weight: 600; min-width: 64px; }
+  .mid .vs { font-size: 22px; color: var(--text); font-weight: 800; }
+
+  .banner {
+    text-align: center;
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin: 0;
+    min-height: 1.3em;
+  }
+  .banner.win { color: var(--win); }
+  .banner.lose { color: var(--lose); }
+  .banner.draw { color: var(--muted); }
+  .note { text-align: center; color: var(--muted); margin: 6px 0 0; min-height: 1.4em; }
+
+  .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 22px 0 8px; --per: 3; }
+  .choices.five { --per: 5; }
+  @media (max-width: 520px) { .choices.five { --per: 3; } }
+  .choice {
+    display: grid; gap: 4px; justify-items: center;
+    padding: 16px 8px;
+    border-radius: var(--radius);
+    border-width: 3px;
+  }
+  .choice .emoji { font-size: clamp(38px, 10vw, 54px); line-height: 1; }
+  .choice[data-move="rock"] { border-color: var(--rock); }
+  .choice[data-move="paper"] { border-color: var(--paper); }
+  .choice[data-move="scissors"] { border-color: var(--scissors); }
+  .choice[data-move="rock"]:hover:not(:disabled), .choice[data-move="rock"].picked { background: var(--rock); color: #101a2b; }
+  .choice[data-move="paper"]:hover:not(:disabled), .choice[data-move="paper"].picked { background: var(--paper); color: #1d1a3d; }
+  .choice[data-move="scissors"]:hover:not(:disabled), .choice[data-move="scissors"].picked { background: var(--scissors); color: #33060c; }
+  .choice:disabled.picked { opacity: 1; }
+  .choice { flex: 0 0 calc((100% - (var(--per) - 1) * 12px) / var(--per)); min-width: 0; }
+  .choice[data-move="lizard"] { border-color: var(--lizard); }
+  .choice[data-move="spock"] { border-color: var(--spock); }
+  .choice[data-move="lizard"]:hover:not(:disabled), .choice[data-move="lizard"].picked { background: var(--lizard); color: #08240f; }
+  .choice[data-move="spock"]:hover:not(:disabled), .choice[data-move="spock"].picked { background: var(--spock); color: #07203a; }
+
+  /* ---- rules selector and rulebook ---- */
+  .rules-box { display: grid; gap: 10px; border: 2px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .seg { display: flex; border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; border-radius: 0; padding: 10px 12px; }
+  .seg button + button { border-left: 2px solid var(--line); }
+  .seg button[aria-pressed="true"] { background: var(--gold); color: var(--on-gold); font-weight: 800; }
+  .cfgtag { color: var(--muted); font-weight: 600; font-size: 15px; }
+  dialog {
+    background: var(--panel); color: var(--text);
+    border: 2px solid var(--line); border-radius: var(--radius);
+    padding: 20px 22px; width: min(560px, calc(100vw - 24px)); max-height: 86vh; overflow: auto;
+    font: inherit;
+  }
+  dialog::backdrop { background: rgba(10, 8, 30, 0.6); }
+  dialog h2 { margin: 0; font-size: 26px; }
+  dialog h3 { margin: 18px 0 6px; font-size: 18px; }
+  dialog ul { margin: 0; padding-left: 22px; }
+  dialog li { margin: 4px 0; }
+  .dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .table-wrap { overflow-x: auto; }
+  table.rules { width: 100%; border-collapse: collapse; margin-top: 6px; }
+  table.rules th, table.rules td { text-align: left; padding: 8px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+  table.rules th { white-space: nowrap; font-weight: 800; }
+
+  .actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+
+  .conn {
+    position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+    background: var(--scissors); color: #33060c; font-weight: 800;
+    padding: 8px 16px; border-radius: 999px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hand.pop, .side.opp .hand.pop { animation: none; }
+    button { transition: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Rock Paper Scissors</h1>
+  <p class="tag">Pick your rules, then play.</p>
+
+  <!-- Mode menu -->
+  <section id="menu" class="panel menu" hidden>
+    <p class="group-title">Rules</p>
+    <div class="rules-box">
+      <div class="seg" role="group" aria-label="Match length">
+        <button data-len="ft3" aria-pressed="true">First to 3</button>
+        <button data-len="bo3" aria-pressed="false">Best of 3</button>
+      </div>
+      <div class="seg" role="group" aria-label="Hands">
+        <button data-set="rps" aria-pressed="true">Classic</button>
+        <button data-set="rpsls" aria-pressed="false">Lizard Spock</button>
+      </div>
+      <p class="hint" id="cfgDesc"></p>
+      <button id="openRules" class="small" style="justify-self:start">Open rulebook</button>
+    </div>
+    <p class="group-title">On this device</p>
+    <button class="menu-btn" data-m="two">Two players<small>Take turns on the same screen. Picks stay hidden.</small></button>
+    <button class="menu-btn" data-m="cpu">Versus computer<small>Play solo against a random opponent.</small></button>
+    <p class="group-title">Together, on two devices</p>
+    <button class="menu-btn" data-m="online" id="onlineBtn" disabled>Play online<small id="onlineSub">Checking whether online play is available…</small></button>
+  </section>
+
+  <!-- Online lobby -->
+  <section id="lobby" class="panel stack" hidden>
+    <button id="backMenu" class="small" style="justify-self:start">Back</button>
+    <div>
+      <label for="name">Your name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
+    </div>
+    <button id="create" class="primary">Create a room</button>
+    <div>
+      <label for="joincode">Have a room code?</label>
+      <div class="row">
+        <input id="joincode" class="code-input" maxlength="4" placeholder="ABCD" autocomplete="off">
+        <button id="join">Join room</button>
+      </div>
+    </div>
+    <p class="hint">Two people can play together when both have this page open at the same time: one creates a room, the other opens the page, taps Play online and joins with the code.</p>
+    <p class="hint" id="lobbyRules"></p>
+    <p id="lobbyError" class="error" role="alert"></p>
+  </section>
+
+  <!-- Game (local and online) -->
+  <section id="room" hidden>
+    <div class="topbar">
+      <span class="roomcode" id="roomInfo">Room<b id="code"></b></span>
+      <span class="roomcode" id="localInfo" hidden>Local game</span>
+      <span class="cfgtag" id="cfgTag"></span>
+      <span>
+        <button id="rulesTop" class="small">Rules</button>
+        <button id="copy" class="small">Copy code</button>
+        <button id="leaveTop" class="small">Leave</button>
+      </span>
+    </div>
+
+    <div class="panel">
+      <div class="board">
+        <div class="side me">
+          <div class="pname" id="meName"></div>
+          <div class="pips" id="mePips"></div>
+          <div class="hand" id="meHand"></div>
+        </div>
+        <div class="mid">
+          <div class="vs">vs</div>
+          <div id="round"></div>
+        </div>
+        <div class="side opp">
+          <div class="pname" id="oppName"></div>
+          <div class="pips" id="oppPips"></div>
+          <div class="hand" id="oppHand"></div>
+        </div>
+      </div>
+
+      <p id="banner" class="banner" aria-live="polite"></p>
+      <p id="note" class="note"></p>
+
+      <div class="actions" id="passActions" hidden>
+        <button id="pass" class="primary"></button>
+      </div>
+
+      <div class="choices" id="choices"></div>
+
+      <div class="actions" id="gameoverActions" hidden>
+        <button id="rematch" class="primary">Play again</button>
+      </div>
+      <p id="roomError" class="error" role="alert"></p>
+    </div>
+  </section>
+
+</main>
+
+<dialog id="rulebook" aria-labelledby="rbTitle">
+  <div class="dlg-head"><h2 id="rbTitle">Rulebook</h2><button id="closeRules" class="small">Close</button></div>
+  <h3>How a match works</h3>
+  <ul>
+    <li>Each round, both players secretly pick a hand, then the hands are revealed together.</li>
+    <li>The hand that beats the other wins the round. Two of the same hand is a draw, and the round is replayed.</li>
+    <li><b>First to 3:</b> the first player to win three rounds wins the match.</li>
+    <li><b>Best of 3:</b> the first player to win two rounds wins the match.</li>
+    <li>Online, the person who creates the room chooses the rules.</li>
+  </ul>
+  <h3>Classic</h3>
+  <ul id="rulesClassic"></ul>
+  <h3>Lizard Spock</h3>
+  <p>Adds Lizard and Spock. Every hand beats two others and loses to the other two, so no hand is always best.</p>
+  <div class="table-wrap"><table class="rules"><tbody id="rulesTable"></tbody></table></div>
+  <p class="hint" style="margin-top:12px">Invented by Sam Kass and Karen Bryla, and made famous by <i>The Big Bang Theory</i>.</p>
+</dialog>
+<div id="conn" class="conn" hidden>Reconnecting…</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const EMOJI = { rock: '✊', paper: '✋', scissors: '✌️', lizard: '🦎', spock: '🖖' };
+const NAME = { rock: 'Rock', paper: 'Paper', scissors: 'Scissors', lizard: 'Lizard', spock: 'Spock' };
+const ALL_MOVES = Object.keys(EMOJI);
+const SETS = { rps: ['rock', 'paper', 'scissors'], rpsls: ['rock', 'paper', 'scissors', 'lizard', 'spock'] };
+const SET_LABEL = { rps: 'Classic', rpsls: 'Lizard Spock' };
+const LENGTHS = { ft3: { target: 3, label: 'First to 3' }, bo3: { target: 2, label: 'Best of 3' } };
+// [winner, verb, loser]
+const RULES = [
+  ['rock', 'crushes', 'scissors'], ['paper', 'covers', 'rock'], ['scissors', 'cut', 'paper'],
+  ['rock', 'crushes', 'lizard'], ['lizard', 'poisons', 'spock'], ['spock', 'smashes', 'scissors'],
+  ['scissors', 'decapitate', 'lizard'], ['lizard', 'eats', 'paper'], ['paper', 'disproves', 'spock'], ['spock', 'vaporizes', 'rock'],
+];
+const beats = (a, b) => RULES.some(r => r[0] === a && r[2] === b);
+const why = (a, b) => { const r = RULES.find(x => x[0] === a && x[2] === b); return r ? NAME[a] + ' ' + r[1] + ' ' + NAME[b] : ''; };
+const target = cfg => LENGTHS[cfg.len].target;
+const setOf = cfg => SETS[cfg.set];
+const cfgLabel = cfg => LENGTHS[cfg.len].label + ' · ' + SET_LABEL[cfg.set];
+function cleanCfg(c) {
+  return {
+    len: c && typeof c.len === 'string' && Object.hasOwn(LENGTHS, c.len) ? c.len : 'ft3',
+    set: c && typeof c.set === 'string' && Object.hasOwn(SETS, c.set) ? c.set : 'rps',
+  };
+}
+const REVEAL_MS = 2800;
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable */ } },
+};
+
+let mode = 'menu';       // 'menu' | 'local' | 'online'
+let state = { phase: 'waiting' };
+
+function show(which) {
+  for (const n of ['menu', 'lobby', 'room']) $('#' + n).hidden = n !== which;
+}
+
+let errTimer;
+function showError(msg) {
+  const el = $('#room').hidden ? $('#lobbyError') : $('#roomError');
+  el.textContent = msg;
+  clearTimeout(errTimer);
+  errTimer = setTimeout(() => (el.textContent = ''), 5000);
+}
+
+// ---------- Mode switching ----------
+async function goMenu() {
+  if (L) { clearTimeout(L.timer); L = null; }
+  await leaveRoom();
+  mode = 'menu';
+  show('menu');
+}
+
+function goOnline() {
+  mode = 'online';
+  show('lobby');
+}
+
+document.querySelectorAll('.menu-btn').forEach(btn => {
+  btn.onclick = () => {
+    if (btn.dataset.m === 'online') goOnline();
+    else startLocal(btn.dataset.m === 'cpu');
+  };
+});
+$('#backMenu').onclick = goMenu;
+
+// ---------- Rules selector and rulebook ----------
+let CFG = (() => { try { return cleanCfg(JSON.parse(store.get('rps_cfg'))); } catch { return cleanCfg(null); } })();
+
+function syncRulesUI() {
+  document.querySelectorAll('[data-len]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.len === CFG.len)));
+  document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === CFG.set)));
+  const len = CFG.len === 'bo3' ? 'The first player to win two rounds takes the match.' : 'The first player to win three rounds takes the match.';
+  const set = CFG.set === 'rpsls' ? 'Five hands: rock, paper, scissors, lizard and Spock.' : 'Three hands: rock, paper and scissors.';
+  $('#cfgDesc').textContent = len + ' ' + set + ' Draws are replayed.';
+  $('#lobbyRules').textContent = 'Rooms you create use ' + cfgLabel(CFG) + ' (change it on the main menu). If you join a room, you play the creator’s rules.';
+}
+document.querySelectorAll('[data-len]').forEach(b => { b.onclick = () => { CFG.len = b.dataset.len; store.set('rps_cfg', JSON.stringify(CFG)); syncRulesUI(); }; });
+document.querySelectorAll('[data-set]').forEach(b => { b.onclick = () => { CFG.set = b.dataset.set; store.set('rps_cfg', JSON.stringify(CFG)); syncRulesUI(); }; });
+
+function buildRulebook() {
+  const line = r => EMOJI[r[0]] + ' ' + NAME[r[0]] + ' ' + r[1] + ' ' + EMOJI[r[2]] + ' ' + NAME[r[2]];
+  const classic = RULES.filter(r => SETS.rps.includes(r[0]) && SETS.rps.includes(r[2]));
+  $('#rulesClassic').replaceChildren(...classic.map(r => { const li = document.createElement('li'); li.textContent = line(r); return li; }));
+  $('#rulesTable').replaceChildren(...SETS.rpsls.map(h => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.textContent = EMOJI[h] + ' ' + NAME[h];
+    const td = document.createElement('td');
+    td.textContent = RULES.filter(r => r[0] === h).map(r => r[1] + ' ' + EMOJI[r[2]] + ' ' + NAME[r[2]]).join(', ');
+    tr.append(th, td);
+    return tr;
+  }));
+}
+function openRulebook() { const d = $('#rulebook'); if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+function closeRulebook() { const d = $('#rulebook'); if (d.close) d.close(); else d.removeAttribute('open'); }
+$('#openRules').onclick = openRulebook;
+$('#rulesTop').onclick = openRulebook;
+$('#closeRules').onclick = closeRulebook;
+
+// The hand buttons depend on the rules, so they’re built on demand.
+let builtSet = null;
+function buildChoices(setKey) {
+  if (builtSet === setKey) return;
+  builtSet = setKey;
+  const box = $('#choices');
+  box.className = 'choices' + (SETS[setKey].length === 5 ? ' five' : '');
+  box.replaceChildren(...SETS[setKey].map(m => {
+    const b = document.createElement('button');
+    b.className = 'choice';
+    b.dataset.move = m;
+    const e = document.createElement('span');
+    e.className = 'emoji';
+    e.textContent = EMOJI[m];
+    b.append(e, NAME[m]);
+    b.onclick = () => (mode === 'local' ? localPick(m) : onlinePick(m));
+    return b;
+  }));
+}
+
+// ---------- Shared controls ----------
+$('#rematch').onclick = () => (mode === 'local' ? startLocal(L.vsCpu) : onlineRematch());
+$('#pass').onclick = () => localReady();
+$('#leaveTop').onclick = async () => {
+  if (mode === 'local') return goMenu();
+  await leaveRoom();
+  goOnline();
+};
+$('#copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(state.code || '');
+    $('#copy').textContent = 'Copied';
+    setTimeout(() => ($('#copy').textContent = 'Copy code'), 1800);
+  } catch {
+    window.prompt('Room code:', state.code || '');
+  }
+};
+
+// ---------- Local game (runs entirely in the browser) ----------
+let L = null; // { vsCpu, names, scores, round, step, moves, result, timer }
+// step: p1 -> (pass -> p2) -> reveal -> p1 ... -> over
+
+function startLocal(vsCpu) {
+  if (L) clearTimeout(L.timer);
+  mode = 'local';
+  L = {
+    vsCpu,
+    cfg: { ...CFG },
+    names: vsCpu ? ['You', 'Computer'] : ['Player 1', 'Player 2'],
+    scores: [0, 0], round: 1, step: 'p1', moves: [null, null], result: null, timer: null,
+  };
+  renderLocal();
+}
+
+function localPick(move) {
+  if (!L || !setOf(L.cfg).includes(move)) return;
+  if (L.step === 'p1') {
+    L.moves[0] = move;
+    if (L.vsCpu) {
+      const hands = setOf(L.cfg);
+      L.moves[1] = hands[Math.floor(Math.random() * hands.length)];
+      return localResolve();
+    }
+    L.step = 'pass';
+  } else if (L.step === 'p2') {
+    L.moves[1] = move;
+    return localResolve();
+  } else return;
+  renderLocal();
+}
+
+function localReady() {
+  if (L && L.step === 'pass') { L.step = 'p2'; renderLocal(); }
+}
+
+function localResolve() {
+  const game = L;
+  const [a, b] = game.moves;
+  game.result = a === b ? 'draw' : beats(a, b) ? 0 : 1;
+  if (game.result !== 'draw') game.scores[game.result]++;
+  game.step = game.scores.some(s => s >= target(game.cfg)) ? 'over' : 'reveal';
+  if (game.step === 'reveal') {
+    game.timer = setTimeout(() => {
+      if (L !== game || game.step !== 'reveal') return;
+      game.moves = [null, null];
+      game.result = null;
+      game.round++;
+      game.step = 'p1';
+      renderLocal();
+    }, REVEAL_MS);
+  }
+  renderLocal();
+}
+
+function renderLocal() {
+  const revealed = L.step === 'reveal' || L.step === 'over';
+  const [n1, n2] = L.names;
+  const cpu = L.vsCpu;
+  const winName = L.result === 0 ? n1 : n2;
+  const reason = L.result === 0 ? why(L.moves[0], L.moves[1]) : L.result === 1 ? why(L.moves[1], L.moves[0]) : '';
+  let text = '', cls = '', note = '', passLabel = null;
+
+  if (L.step === 'p1') {
+    text = cpu ? 'Pick your move' : n1 + ', pick your move';
+    note = cpu ? '' : n2 + ', look away.';
+  } else if (L.step === 'pass') {
+    text = 'Pass the device to ' + n2;
+    note = n1 + '’s pick is hidden.';
+    passLabel = n2 + ' is ready';
+  } else if (L.step === 'p2') {
+    text = n2 + ', pick your move';
+    note = n1 + ' has locked in.';
+  } else if (L.result === 'draw') {
+    text = 'Draw. Go again.'; cls = 'draw'; note = 'Next round starting…';
+  } else {
+    const lose = cpu && L.result === 1;
+    cls = lose ? 'lose' : 'win';
+    if (L.step === 'over') { text = cpu ? (lose ? 'Computer won the match' : '🏆 You won the match!') : '🏆 ' + winName + ' won the match!'; note = reason + '.'; }
+    else { text = cpu ? (lose ? 'Computer wins the round' : 'You win the round!') : winName + ' wins the round!'; note = reason + '. Next round starting…'; }
+  }
+
+  render({
+    local: true,
+    phase: L.step === 'over' ? 'gameover' : revealed ? 'reveal' : 'choosing',
+    round: L.round,
+    winScore: target(L.cfg),
+    cfg: L.cfg,
+    outcome: !revealed ? null : L.result === 'draw' ? 'draw' : L.result === 0 ? 'win' : 'lose',
+    me: { name: n1, score: L.scores[0], move: revealed ? L.moves[0] : null, locked: !!L.moves[0] && !revealed, rematch: false },
+    opp: { name: n2, score: L.scores[1], move: revealed ? L.moves[1] : null, locked: false, rematch: false, connected: true },
+    canPick: L.step === 'p1' || L.step === 'p2',
+    text, cls, note, passLabel,
+  });
+}
+
+// ---------- Online (no server) ----------
+// Uses the page’s "room" capability: everyone who has this page open can share a small "presence" object.
+// Each player publishes only their own state, and both sides work out the same game from it:
+//   commits[r]  a hash locking in the pick for round r (nobody can see the move yet)
+//   reveals[r]  the move and a random nonce, published once both players have locked in
+// A reveal only counts if it hashes to the commit, so nobody can change a pick after seeing the other.
+let roomApi = null;      // the capability, or null when this view can’t use it
+let net = null;          // the joined named room
+let unPeers = null, unConn = null, connTimer = null;
+const verified = new Map(); // reveal check cache: key -> true | false | null (pending)
+const G = { code: null, name: 'Player', t: 0, gen: 0, commits: [], reveals: [], rematch: false, picks: {}, hadOpp: false, oppLabel: null, completeAt: {}, timer: null, host: false, cfg: cleanCfg(null) };
+
+const nameInput = $('#name');
+nameInput.value = store.get('rps_name') || '';
+function playerName() {
+  const n = nameInput.value.trim().slice(0, 16);
+  store.set('rps_name', n);
+  return n || 'Player';
+}
+
+function randomHex(bytes) {
+  const a = new Uint8Array(bytes);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function digest(gen, r, move, nonce) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(gen + ':' + r + ':' + move + ':' + nonce));
+  return Array.from(new Uint8Array(buf).slice(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function initRoomCapability() {
+  try {
+    if (window.claude && typeof window.claude.use === 'function' && window.crypto && crypto.subtle) {
+      roomApi = await window.claude.use('room');
+    }
+  } catch { roomApi = null; }
+  const btn = $('#onlineBtn');
+  btn.disabled = !roomApi;
+  $('#onlineSub').textContent = roomApi
+    ? 'When two people have this page open, they can play together. One creates a room, the other joins with its code.'
+    : 'Not available in this view. Local play still works.';
+  // An invite link ends in #CODE: open the lobby with the code filled in.
+  const fromHash = (location.hash || '').slice(1).toUpperCase();
+  if (roomApi && /^[A-Z0-9]{4}$/.test(fromHash) && mode === 'menu') {
+    $('#joincode').value = fromHash;
+    goOnline();
+  }
+}
+
+function newCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const a = new Uint8Array(4);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => chars[b % chars.length]).join('');
+}
+
+async function enterRoom(code, create) {
+  code = String(code || '').toUpperCase().trim();
+  if (!/^[A-Z0-9]{4}$/.test(code)) return showError('Enter the 4-letter room code.');
+  if (!roomApi) return showError('Online play isn’t available in this view.');
+  await leaveRoom();
+  try {
+    net = await roomApi.join('rps-' + code.toLowerCase());
+  } catch (e) {
+    net = null;
+    return showError(e && e.code === 'not_permitted' ? 'This view can’t join rooms.' : 'Couldn’t join the room. Try again.');
+  }
+  clearTimeout(G.timer);
+  Object.assign(G, { code, name: playerName(), t: Date.now(), gen: 0, commits: [], reveals: [], rematch: false, picks: {}, hadOpp: false, oppLabel: null, completeAt: {}, timer: null, host: !!create, cfg: { ...CFG } });
+  verified.clear();
+  mode = 'online';
+  try { location.hash = code; } catch { /* hash unavailable */ }
+  const lost = () => leaveRoom().then(() => { goOnline(); showError('Lost the connection to the room.'); });   // show it in the lobby, where the player ends up
+  unPeers = net.onPeers(() => { sync(); renderOnline(); }, lost);
+  unConn = net.onConnection(ok => {
+    clearTimeout(connTimer);
+    if (ok) $('#conn').hidden = true;
+    else connTimer = setTimeout(() => ($('#conn').hidden = false), 2000);
+  });
+  pushPresence();
+  show('room');
+  renderOnline();
+}
+
+async function leaveRoom() {
+  clearTimeout(G.timer);
+  clearTimeout(connTimer);
+  $('#conn').hidden = true;
+  if (unPeers) unPeers();
+  if (unConn) unConn();
+  unPeers = unConn = null;
+  const n = net;
+  net = null;
+  if (n) { try { await n.leave(); } catch { /* already gone */ } }
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* ignore */ }
+}
+
+function pushPresence() {
+  if (!net) return;
+  net.presence({
+    rps: 1,
+    name: G.name,
+    t: G.t,
+    host: G.host,
+    cfg: G.cfg,
+    gen: G.gen,
+    commits: Array.from(G.commits, x => x || null),
+    reveals: Array.from(G.reveals, x => x || null),
+    rematch: G.rematch,
+  }).catch(() => {});
+}
+
+// Presence comes from other people’s pages: check its shape before trusting any of it.
+function cleanPeer(p) {
+  const list = a => (Array.isArray(a) ? a.slice(0, 24) : []);
+  return {
+    name: String(p.name || 'Player').slice(0, 16),
+    gen: Number.isInteger(p.gen) && p.gen >= 0 ? p.gen : 0,
+    commits: list(p.commits).map(c => (typeof c === 'string' && /^[0-9a-f]{32}$/.test(c) ? c : null)),
+    reveals: list(p.reveals).map(r => (r && typeof r === 'object' && ALL_MOVES.includes(r.m) && typeof r.n === 'string' && /^[0-9a-f]{1,32}$/.test(r.n) ? { m: r.m, n: r.n } : null)),
+    rematch: p.rematch === true,
+    host: p.host === true,
+    cfg: cleanCfg(p.cfg),
+  };
+}
+
+function myLabel() {
+  const me = net.peers().find(p => p.sameTab);
+  return me ? me.peer : '';
+}
+
+// The first two people to arrive play; anyone later is told the room is full.
+function seating() {
+  const order = [{ me: true, t: G.t, label: myLabel() }];
+  for (const p of net.peers()) {
+    if (p.sameTab || p.kind !== 'viewer' || !p.presence || p.presence.rps !== 1) continue;
+    order.push({ me: false, t: Number(p.presence.t) || 0, label: p.peer, p: p.presence });
+  }
+  order.sort((a, b) => a.t - b.t || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0));
+  const seated = order.slice(0, 2);
+  if (!seated.some(s => s.me)) return { full: true, opp: null, oppFirst: false };
+  const opp = seated.find(s => !s.me) || null;
+  return { full: false, opp, oppFirst: !!opp && seated[0] === opp };
+}
+
+// Returns the opponent’s verified move for round r, null if not there yet, false if it doesn’t match the lock-in.
+function oppMove(o, label, r) {
+  const rv = o.reveals[r], c = o.commits[r];
+  if (!rv || !c) return null;
+  if (!setOf(G.cfg).includes(rv.m)) return false;   // a hand that isn’t in this game
+  const key = [label, G.gen, r, c, rv.m, rv.n].join('|');
+  if (!verified.has(key)) {
+    verified.set(key, null);
+    digest(G.gen, r, rv.m, rv.n).then(h => { verified.set(key, h === c); sync(); renderOnline(); }).catch(() => verified.set(key, false));
+  }
+  const v = verified.get(key);
+  return v === true ? rv.m : v === false ? false : null;
+}
+
+// Works out finished rounds and scores from both players’ published state.
+function played(o, label) {
+  const rounds = [];
+  const goal = target(G.cfg);
+  let sa = 0, sb = 0, bad = false;
+  for (let r = 0; r < 24; r++) {
+    const mine = G.reveals[r] ? G.reveals[r].m : null;
+    const theirs = oppMove(o, label, r);
+    if (theirs === false) { bad = true; break; }
+    if (!mine || !theirs) break;
+    const res = mine === theirs ? 'draw' : beats(mine, theirs) ? 'win' : 'lose';
+    if (res === 'win') sa++; else if (res === 'lose') sb++;
+    rounds.push({ mine, theirs, res });
+    if (sa >= goal || sb >= goal) break;
+  }
+  return { rounds, sa, sb, bad, next: rounds.length, over: sa >= goal || sb >= goal };
+}
+
+function resetGame(gen) {
+  G.gen = gen;
+  G.commits = []; G.reveals = []; G.rematch = false; G.picks = {}; G.completeAt = {};
+  verified.clear();
+}
+
+// Housekeeping that follows every change in the room: new games, reveals, reveal-pause timers.
+function sync() {
+  if (!net) return;
+  const seat = seating();
+  if (seat.full) return;
+  const before = JSON.stringify([G.gen, G.commits, G.reveals, G.rematch, G.host, G.cfg]);
+
+  if (!seat.opp) {
+    if (G.hadOpp) { resetGame(G.gen + 1); G.hadOpp = false; G.oppLabel = null; }
+    G.host = true;   // alone in the room: my rules are the room’s rules
+  } else {
+    const o = cleanPeer(seat.opp.p);
+    if (G.hadOpp && G.oppLabel !== seat.opp.label) resetGame(G.gen + 1);   // a different opponent
+    G.hadOpp = true;
+    G.oppLabel = seat.opp.label;
+    // The room creator (host) decides the rules; if the host left, whoever arrived first takes over.
+    if (o.host && (!G.host || seat.oppFirst)) {
+      G.host = false;
+      if (o.cfg.len !== G.cfg.len || o.cfg.set !== G.cfg.set) { G.cfg = o.cfg; resetGame(G.gen + 1); }
+    } else if (!o.host && !G.host && !seat.oppFirst) G.host = true;
+    if (o.gen > G.gen) resetGame(o.gen);                                   // catch up with the newer game
+    else if (G.rematch && o.rematch && o.gen === G.gen) resetGame(G.gen + 1); // both want a rematch
+
+    if (o.gen === G.gen) {
+      const pl = played(o, seat.opp.label);
+      const r = pl.next;
+      // Both locked in for this round: reveal my pick so it can be checked.
+      if (!pl.over && !pl.bad && G.commits[r] && !G.reveals[r] && o.commits[r]) {
+        const pick = G.picks[G.gen + ':' + r];
+        if (pick) {
+          while (G.reveals.length < r) G.reveals.push(null);
+          G.reveals[r] = { m: pick.m, n: pick.n };
+        }
+      }
+      // Start the reveal pause the first time each finished round shows up.
+      const done = played(o, seat.opp.label);
+      for (let i = 0; i < done.rounds.length; i++) {
+        const key = G.gen + ':' + i;
+        if (!G.completeAt[key]) {
+          G.completeAt[key] = Date.now();
+          if (!done.over) { clearTimeout(G.timer); G.timer = setTimeout(renderOnline, REVEAL_MS + 40); }
+        }
+      }
+    }
+  }
+  if (before !== JSON.stringify([G.gen, G.commits, G.reveals, G.rematch, G.host, G.cfg])) pushPresence();
+}
+
+function onlineView() {
+  const base = { local: false, code: G.code, winScore: target(G.cfg), cfg: G.cfg };
+  const blankMe = { name: G.name, score: 0, move: null, rematch: false };
+  const seat = seating();
+  if (seat.full) {
+    return { ...base, phase: 'waiting', round: 1, outcome: null, me: blankMe, opp: null, canPick: false,
+      text: 'This room already has two players', cls: 'lose', note: 'Leave and try another code.' };
+  }
+  if (!seat.opp) return { ...base, phase: 'waiting', round: 1, outcome: null, me: blankMe, opp: null, canPick: false };
+
+  const o = cleanPeer(seat.opp.p);
+  const oppBase = { name: o.name, score: 0, locked: false, move: null, rematch: false, connected: true };
+  if (o.gen !== G.gen) {
+    return { ...base, phase: 'waiting', round: 1, outcome: null, me: blankMe, opp: oppBase, canPick: false, text: 'Syncing…', cls: '', note: '' };
+  }
+
+  const pl = played(o, seat.opp.label);
+  if (pl.bad) {
+    return { ...base, phase: 'waiting', round: pl.next + 1, outcome: null, me: { ...blankMe, score: pl.sa }, opp: { ...oppBase, score: pl.sb }, canPick: false,
+      text: 'Something’s off', cls: 'lose', note: o.name + '’s reveal didn’t match their lock-in. Leave and start a new room.' };
+  }
+  const last = pl.rounds[pl.rounds.length - 1];
+  const revealing = !pl.over && !!last && Date.now() < (G.completeAt[G.gen + ':' + (pl.rounds.length - 1)] || 0) + REVEAL_MS;
+  const phase = pl.over ? 'gameover' : revealing ? 'reveal' : 'choosing';
+  const shown = phase === 'choosing' ? null : last;
+  const mine = G.picks[G.gen + ':' + pl.next];
+  return {
+    ...base,
+    phase,
+    round: phase === 'reveal' ? pl.rounds.length : pl.next + 1,
+    outcome: shown ? shown.res : null,
+    reason: shown && shown.res !== 'draw' ? (shown.res === 'win' ? why(shown.mine, shown.theirs) : why(shown.theirs, shown.mine)) : '',
+    me: { name: G.name, score: pl.sa, move: shown ? shown.mine : mine ? mine.m : null, rematch: G.rematch },
+    opp: { name: o.name, score: pl.sb, locked: phase === 'choosing' && !!o.commits[pl.next], move: shown ? shown.theirs : null, rematch: o.rematch, connected: true },
+    canPick: phase === 'choosing' && !mine,
+  };
+}
+
+function renderOnline() {
+  if (!net || mode !== 'online') return;
+  render(onlineView());
+}
+
+async function onlinePick(move) {
+  if (!net || !setOf(G.cfg).includes(move) || !state.canPick) return;
+  const seat = seating();
+  if (seat.full || !seat.opp) return;
+  const o = cleanPeer(seat.opp.p);
+  const r = played(o, seat.opp.label).next;
+  const gen = G.gen, key = gen + ':' + r;
+  if (G.picks[key]) return;
+  const nonce = randomHex(8);
+  G.picks[key] = { m: move, n: nonce };
+  renderOnline();
+  const h = await digest(gen, r, move, nonce);
+  if (G.gen !== gen || !net) return;       // the game was reset while hashing
+  while (G.commits.length < r) G.commits.push(null);
+  G.commits[r] = h;
+  pushPresence();
+  sync();
+  renderOnline();
+}
+
+function onlineRematch() {
+  if (!net) return;
+  G.rematch = true;
+  pushPresence();
+  sync();
+  renderOnline();
+}
+
+$('#create').onclick = () => enterRoom(newCode(), true);
+$('#join').onclick = () => enterRoom($('#joincode').value, false);
+$('#joincode').addEventListener('keydown', e => { if (e.key === 'Enter') $('#join').click(); });
+
+// ---------- Rendering (shared by every mode) ----------
+function setHand(el, text, move, winner) {
+  const key = text + '|' + (move || '');
+  el.className = 'hand' + (move ? ' ' + move : '') + (winner ? ' winner' : '');
+  if (el.dataset.v !== key) {
+    el.textContent = text;
+    el.dataset.v = key;
+    if (move) el.classList.add('pop');
+  }
+}
+
+function setPips(el, score, total) {
+  el.replaceChildren(...Array.from({ length: total }, (_, i) => {
+    const s = document.createElement('span');
+    s.className = 'pip' + (i < score ? ' on' : '');
+    return s;
+  }));
+}
+
+function render(s) {
+  state = s;
+  show('room');
+  const cfg = s.cfg || CFG;
+  buildChoices(cfg.set);
+  $('#cfgTag').textContent = cfgLabel(cfg);
+
+  const { me, opp, phase, outcome } = s;
+  const local = !!s.local;
+  const oppName = opp ? opp.name : 'Opponent';
+  const revealed = phase === 'reveal' || phase === 'gameover';
+
+  $('#roomInfo').hidden = local;
+  $('#copy').hidden = local;
+  $('#localInfo').hidden = !local;
+  $('#leaveTop').textContent = local ? 'Menu' : 'Leave';
+  $('#code').textContent = s.code || '';
+  $('#meName').textContent = local ? me.name : me.name + ' (you)';
+  $('#oppName').textContent = opp ? opp.name : 'Waiting…';
+  setPips($('#mePips'), me.score, s.winScore);
+  setPips($('#oppPips'), opp ? opp.score : 0, s.winScore);
+
+  // Hands
+  setHand($('#meHand'), me.move ? EMOJI[me.move] : me.locked ? '🔒' : '?', me.move, revealed && outcome === 'win');
+  if (!opp) setHand($('#oppHand'), '…', null);
+  else if (opp.move) setHand($('#oppHand'), EMOJI[opp.move], opp.move, revealed && outcome === 'lose');
+  else setHand($('#oppHand'), opp.locked ? '🔒' : '🤔', null);
+
+  $('#round').textContent = phase === 'waiting' ? '' : phase === 'gameover' ? 'Final' : 'Round ' + s.round;
+
+  // Banner and note
+  let text = '', cls = '', note = '';
+  if (s.text !== undefined) {
+    ({ text, cls, note } = s);
+  } else if (phase === 'waiting') {
+    text = 'Waiting for an opponent…';
+    note = 'Give your friend the room code ' + s.code + '. They open this page and choose Play online.';
+  } else if (phase === 'choosing') {
+    text = me.move ? 'Locked in. Waiting for ' + oppName + '…' : 'Pick your move';
+  } else if (phase === 'reveal') {
+    if (outcome === 'win') { text = 'You win the round!'; cls = 'win'; }
+    else if (outcome === 'lose') { text = oppName + ' wins the round'; cls = 'lose'; }
+    else { text = 'Draw. Go again.'; cls = 'draw'; }
+    note = (s.reason ? s.reason + '. ' : '') + 'Next round starting…';
+  } else if (phase === 'gameover') {
+    if (outcome === 'win') { text = '🏆 You won the match!'; cls = 'win'; }
+    else { text = oppName + ' won the match'; cls = 'lose'; }
+    const rn = s.reason ? s.reason + '. ' : '';
+    if (opp && opp.rematch && !me.rematch) note = rn + oppName + ' wants a rematch.';
+    else if (me.rematch) note = rn + 'Waiting for ' + oppName + ' to accept…';
+    else note = rn.trim();
+  }
+  $('#banner').textContent = text;
+  $('#banner').className = 'banner ' + cls;
+  $('#note').textContent = note;
+
+  // Choices
+  const canPick = s.canPick !== undefined ? s.canPick : phase === 'choosing' && !me.move;
+  document.querySelectorAll('.choice').forEach(btn => {
+    btn.disabled = !canPick;
+    btn.classList.toggle('picked', me.move === btn.dataset.move);
+  });
+  const passing = local && !!s.passLabel;
+  $('#passActions').hidden = !passing;
+  if (passing) $('#pass').textContent = s.passLabel;
+  $('#choices').hidden = phase === 'waiting' || phase === 'gameover' || passing;
+
+  // Rematch
+  $('#gameoverActions').hidden = phase !== 'gameover';
+  $('#rematch').disabled = !!me.rematch;
+  $('#rematch').textContent = me.rematch ? 'Rematch requested' : 'Play again';
+}
+
+// ---------- Start ----------
+syncRulesUI();
+buildRulebook();
+show('menu');
+initRoomCapability();
+</script>
+</body>
+</html>
