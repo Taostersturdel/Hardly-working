@@ -34,11 +34,3 @@ Remove a game by deleting its `games/<slug>/` folder and running `build.py` agai
 Serve the folder from any static host, or locally with `python3 -m http.server`
 and open http://localhost:8000. The `/<slug>/` URLs need a server, so opening
 `index.html` straight from disk won't follow the game links.
-
-## Jelly Pool LAN play
-
-Open Jelly Pool on both devices over HTTPS (or localhost), with both on the
-same local network. Choose **LAN game**, then **Host game** on one device and
-**Join game** on the other. Exchange the displayed invite and answer codes;
-the host pastes the answer code to complete the direct connection. No game
-server is needed, but the codes must be shared between players out of band.
